@@ -1,21 +1,22 @@
 name: Release Devvit app
-run-name: Release ${{ github.ref_name }}
+run-name: Release ${{ inputs.tag }}
 
-# Pushing a vX.Y.Z tag publishes that exact commit to the Devvit App Store.
-# The logic lives in AllHailSeizure/.github (devvit-release.yml). There is
-# deliberately no manual trigger.
+# Merge the version bump, then run this workflow on master with Nate's approval.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag (for example v1.2.3)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   release:
-    # The reusable workflow's github-release job needs contents: write; its
-    # release gates read CI results (actions, checks, statuses: read); its
-    # publish job is read-only.
+    # The reusable workflow creates the tag and GitHub Release, reads CI
+    # results, and publishes to Devvit from a read-only job.
     permissions:
       contents: write
       actions: read
@@ -23,6 +24,7 @@ jobs:
       statuses: read
     uses: AllHailSeizure/.github/.github/workflows/devvit-release.yml@master
     with:
+      tag: ${{ inputs.tag }}
       visibility: unlisted # change to `public` to publish publicly
     secrets:
       DEVVIT_AUTH_TOKEN: ${{ secrets.DEVVIT_AUTH_TOKEN }}
