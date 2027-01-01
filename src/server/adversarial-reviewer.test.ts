@@ -569,6 +569,89 @@ describe('scheduler: pdf-review-poll', () => {
   });
 });
 
+describe('review job base URL', () => {
+  // Only the canonical route succeeds in the fake service. The malformed routes
+  // are explicitly rejected so these cases exercise the real menu and scheduler
+  // response/queue handling without depending on a live service.
+  for (const suffix of ['', '/', '///']) {
+    test(`submission uses the canonical URL for suffix "${suffix}"`, async ({
+      world, http, runner, configure,
+    }) => {
+      const fake = installReviewWorld(world, http);
+      configure({ supabaseUrl: `${SUPABASE}${suffix}` });
+      if (suffix) http.stub(SUPABASE_HOST, new Response(null, { status: 404 }), {
+        path: `${suffix}/rest/v1/review_jobs`, method: 'POST',
+      });
+      fake.seed({ id: 't3_url_submit', title: 'Submission', selftext: 'https://example.com/p.pdf' });
+
+      expect(toastText(await menu(runner, 't3_url_submit'))).toBe('Review request queued. Please wait.');
+      const calls = http.callsTo(SUPABASE_HOST).filter(c => c.path.endsWith('/review_jobs'));
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url).toBe(`${SUPABASE}/rest/v1/review_jobs`);
+      expect(calls[0]?.method).toBe('POST');
+      expect(calls[0]?.headers.authorization).toBe('Bearer service-role');
+      expect(calls[0]?.headers.apikey).toBe('service-role');
+      expect(calls[0]?.json).toEqual({
+        post_id: 't3_url_submit', pdf_url: 'https://example.com/p.pdf', title: 'Submission',
+        body: 'https://example.com/p.pdf', subreddit_name: 'testsub',
+      });
+      expect(await pendingIds()).toEqual(['t3_url_submit']);
+      expect(await redis.zRange(RETRY_QUEUE_KEY, 0, -1)).toHaveLength(0);
+    });
+
+    test(`poll uses the canonical URL for suffix "${suffix}"`, async ({
+      world, http, runner, configure,
+    }) => {
+      const fake = installReviewWorld(world, http);
+      configure({ supabaseUrl: `${SUPABASE}${suffix}` });
+      if (suffix) http.stub(SUPABASE_HOST, new Response(null, { status: 404 }), {
+        path: `${suffix}/rest/v1/review_jobs`, method: 'GET',
+      });
+      fake.seed({ id: 't3_url_poll', title: 'Poll' });
+      await redis.zAdd(PENDING_JOBS_KEY, { score: Date.now(), member: 't3_url_poll' });
+      fake.setJob('t3_url_poll', { status: 'done', result: 'Review complete.', error: null });
+
+      expect(await runner.runTask('pdf-review-poll')).toMatchObject({ status: 'ok', checked: 1 });
+      const calls = http.callsTo(SUPABASE_HOST).filter(c => c.path.endsWith('/review_jobs'));
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url).toBe(`${SUPABASE}/rest/v1/review_jobs?post_id=eq.t3_url_poll&select=status,result,error`);
+      expect(calls[0]?.method).toBe('GET');
+      expect(calls[0]?.headers.authorization).toBe('Bearer service-role');
+      expect(calls[0]?.headers.apikey).toBe('service-role');
+      expect(world.commentsOn('t3_url_poll')[0]?.body).toContain('Review complete.');
+      expect(await pendingIds()).toEqual([]);
+    });
+
+    test(`retry uses the canonical URL for suffix "${suffix}"`, async ({
+      world, http, runner, configure,
+    }) => {
+      installReviewWorld(world, http);
+      configure({ supabaseUrl: `${SUPABASE}${suffix}` });
+      if (suffix) http.stub(SUPABASE_HOST, new Response(null, { status: 404 }), {
+        path: `${suffix}/rest/v1/review_jobs`, method: 'POST',
+      });
+      const member = JSON.stringify({
+        postId: 't3_url_retry', title: 'Retry', body: 'Test', subredditName: 'testsub',
+        pdfUrl: null, attempts: 1,
+      });
+      await redis.zAdd(RETRY_QUEUE_KEY, { score: Date.now() - 1000, member });
+
+      expect(await runner.runTask('pdf-review-poll')).toMatchObject({ status: 'ok', retried: 1 });
+      const calls = http.callsTo(SUPABASE_HOST).filter(c => c.path.endsWith('/review_jobs'));
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url).toBe(`${SUPABASE}/rest/v1/review_jobs`);
+      expect(calls[0]?.method).toBe('POST');
+      expect(calls[0]?.headers.authorization).toBe('Bearer service-role');
+      expect(calls[0]?.headers.apikey).toBe('service-role');
+      expect(calls[0]?.json).toEqual({
+        post_id: 't3_url_retry', pdf_url: null, title: 'Retry', body: 'Test', subreddit_name: 'testsub',
+      });
+      expect(await pendingIds()).toEqual(['t3_url_retry']);
+      expect(await redis.zRange(RETRY_QUEUE_KEY, 0, -1)).toHaveLength(0);
+    });
+  }
+});
+
 describe('end to end', () => {
   test('request from the post menu, worker finishes, the */5 poll posts the review', async ({
     world,
