@@ -18,16 +18,16 @@
     "harness:check": "node scripts/sync-test-harness.mjs --check"
   },
   "dependencies": {
-    "@devvit/web": "0.15.6",
+    "@devvit/web": "0.15.9",
     "@hono/node-server": "^2.0.0",
     "hono": "^4.0.0"
   },
   "devDependencies": {
-    "@devvit/shared-types": "0.15.6",
-    "@devvit/start": "0.15.6",
-    "@devvit/test": "0.15.6",
+    "@devvit/shared-types": "0.15.9",
+    "@devvit/start": "0.15.9",
+    "@devvit/test": "0.15.9",
     "@types/node": "^24.0.0",
-    "devvit": "0.15.6",
+    "devvit": "0.15.9",
     "esbuild": "^0.28.0",
     "eslint": "^10.4.0",
     "eslint-config-prettier": "^10.1.8",
