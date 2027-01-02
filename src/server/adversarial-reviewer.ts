@@ -130,7 +130,7 @@ async function queueOrReview(
   pdfUrl: string | null,
 ): Promise<UiResponse> {
   const [supabaseUrl, supabaseKey] = await Promise.all([
-    settings.get<string>('supabaseUrl').then(v => v || ''),
+    settings.get<string>('supabaseUrl').then(v => (v || '').replace(/\/+$/, '')),
     settings.get<string>('supabaseServiceRoleKey').then(v => v || ''),
   ]);
 
@@ -323,7 +323,7 @@ export function register(app: Hono): void {
 
   // ── Scheduler: poll Supabase for completed PDF review jobs ──────────────────
   app.post('/internal/scheduler/pdf-review-poll', async (c) => {
-    const supabaseUrl = (await settings.get<string>('supabaseUrl')) || '';
+    const supabaseUrl = ((await settings.get<string>('supabaseUrl')) || '').replace(/\/+$/, '');
     const supabaseKey = (await settings.get<string>('supabaseServiceRoleKey')) || '';
     if (!supabaseUrl || !supabaseKey) return c.json({ status: 'no supabase config' });
 
