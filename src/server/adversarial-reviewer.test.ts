@@ -305,6 +305,33 @@ describe('menu: request adversarial review', () => {
 // ─── Forms ────────────────────────────────────────────────────────────────────
 
 describe('forms', () => {
+  for (const suffix of ['', '/', '///']) {
+    test(`logs the no-link menu to the canonical REST path for suffix "${suffix}"`, async ({
+      world,
+      http,
+      runner,
+      configure,
+    }) => {
+      const fake = installReviewWorld(world, http);
+      configure({ supabaseUrl: `${SUPABASE}${suffix}`, supabaseServiceKey: 'offline-log-key' });
+      fake.seed({ id: 't3_text', title: 'Text only', selftext: 'Pure prose.' });
+
+      expect((await menu(runner, 't3_text')).showForm?.name).toBe('adversarial-no-link');
+      await vi.waitFor(() => expect(http.callsTo(SUPABASE_HOST)).toHaveLength(1));
+      const call = http.callsTo(SUPABASE_HOST)[0];
+      expect(call?.url).toBe(`${SUPABASE}/rest/v1/bot_logs`);
+      expect(call?.method).toBe('POST');
+      expect(call?.headers.authorization).toBe('Bearer offline-log-key');
+      expect(call?.json).toEqual({
+        level: 'info',
+        module: 'adversarial-reviewer',
+        message: 'showing_no_link_form',
+        post_id: 't3_text',
+      });
+      expect(fake.submissions()).toHaveLength(0);
+    });
+  }
+
   test('no-link posts get a manuscript-URL form, then queue with the submitted URL', async ({
     world,
     http,
