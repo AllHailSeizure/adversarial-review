@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    labels:
+      - "tooling"
+    groups:
+      devvit-sdk:
+        patterns:
+          - "devvit"
+          - "@devvit/*"
+      other-npm:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "devvit"
+          - "@devvit/*"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    labels:
+      - "tooling"
+    groups:
+      workflow-actions:
+        patterns:
+          - "*"
