@@ -30,7 +30,7 @@ async function persistToSupabase(
   extra?: unknown
 ): Promise<void> {
   try {
-    const supabaseUrl = (await settings.get<string>('supabaseUrl')) || '';
+    const supabaseUrl = ((await settings.get<string>('supabaseUrl')) || '').replace(/\/+$/, '');
     const supabaseKey = (await settings.get<string>('supabaseServiceKey')) || '';
     if (!supabaseUrl || !supabaseKey) return;
 
