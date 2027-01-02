@@ -27,7 +27,7 @@ async function persistLog(level: LogLevel, module: string, message: string, extr
   // Fire-and-forget Supabase persistence
   void (async () => {
     try {
-      const supabaseUrl = (await settings.get<string>('supabaseUrl')) || '';
+      const supabaseUrl = ((await settings.get<string>('supabaseUrl')) || '').replace(/\/+$/, '');
       const supabaseKey = (await settings.get<string>('supabaseServiceKey')) || '';
       if (!supabaseUrl || !supabaseKey) return;
       type LogFields = { action?: string; reason?: string; user_id?: string; post_id?: string; comment_id?: string; extra?: Record<string, unknown> };
